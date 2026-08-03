@@ -42,7 +42,7 @@ public class RemoteConnections extends SavedData {
 
 	private RemoteConnections(List<Connection> conns) {
 		for (Connection connection : conns) {
-			connections.put(connection.channelId(), new Channel(connection));
+			connections.put(connection.channelId(), new Channel(connection.channelId(), connection));
 		}
 	}
 
@@ -73,26 +73,32 @@ public class RemoteConnections extends SavedData {
 	}
 
 	public static class Channel {
+		private final UUID id;
 		public Set<WorldPos> connectors = new HashSet<>();
 		public UUID owner;
 		public String ownerName;
 		public boolean publicChannel;
 		public String displayName;
 
-		public Channel(UUID owner, String ownerName, boolean publicChannel, String displayName) {
+		public Channel(UUID id, UUID owner, String ownerName, boolean publicChannel, String displayName) {
+			this.id = id;
 			this.owner = owner;
 			this.ownerName = ownerName;
 			this.publicChannel = publicChannel;
 			this.displayName = displayName;
 		}
 
-		private Channel(Connection t) {
-			this(t.owner(), t.ownerName(), t.isPublic(), t.displayName());
+		private Channel(UUID id, Connection t) {
+			this(id, t.owner(), t.ownerName(), t.isPublic(), t.displayName());
 		}
 
 		public void register(ServerLevel world, BlockPos blockPos) {
 			WorldPos pos = new WorldPos(world.dimension(), blockPos);
 			connectors.add(pos);
+		}
+
+		public void unregister(ServerLevel world, BlockPos blockPos) {
+			connectors.remove(new WorldPos(world.dimension(), blockPos));
 		}
 
 		public Set<IInventoryLink> findOthers(ServerLevel world, BlockPos blockPos, int lvl) {
@@ -105,8 +111,11 @@ public class RemoteConnections extends SavedData {
 				if(!dimPos.equals(pos)) {
 					BlockEntity te = dimPos.getBlockEntity(world);
 					if(te instanceof IInventoryLink link) {
-						if (link.isAccessibleFrom(world, blockPos, lvl))
+						if (!id.equals(link.getChannel())) {
+							posItr.remove();
+						} else if (link.isAccessibleFrom(world, blockPos, lvl)) {
 							found.add(link);
+						}
 					} else {
 						posItr.remove();
 					}
@@ -127,7 +136,7 @@ public class RemoteConnections extends SavedData {
 	public UUID makeChannel(String name, boolean isPublic, Player owner) {
 		UUID id = UUID.randomUUID();
 		if(name.isEmpty() || name.length() > 50)name = "Channel " + System.currentTimeMillis();
-		connections.put(id, new Channel(owner.getGameProfile().id(), owner.getGameProfile().name(), isPublic, name));
+		connections.put(id, new Channel(id, owner.getGameProfile().id(), owner.getGameProfile().name(), isPublic, name));
 		setDirty();
 		return id;
 	}

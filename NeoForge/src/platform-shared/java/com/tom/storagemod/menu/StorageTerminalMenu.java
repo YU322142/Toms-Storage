@@ -3,6 +3,7 @@ package com.tom.storagemod.menu;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.Identifier;
@@ -47,6 +48,8 @@ public class StorageTerminalMenu extends RecipeBookMenu implements IDataReceiver
 	public Runnable onPacket;
 	public int sorting, modes, searchType = -1, beaconLvl, changeCount;
 	public int slotCount, freeCount;
+	private int lastSlotCount = -1, lastFreeCount = -1;
+	private boolean exactSlotCounts;
 	public String search;
 	public boolean noSort;
 	public boolean itemsLoaded = false;
@@ -67,8 +70,12 @@ public class StorageTerminalMenu extends RecipeBookMenu implements IDataReceiver
 		addDataSlot(DataSlots.create(v -> modes = v, () -> te != null ? te.getModes() : 0).onUpdate(this::updateGui));
 		addDataSlot(DataSlots.create(v -> searchType = v, () -> te != null ? te.getSearchType() : 0).onUpdate(this::updateGui));
 		addDataSlot(DataSlots.create(v -> beaconLvl = v, () -> te != null ? te.getBeaconLevel() : -1));
-		addDataSlot(DataSlots.create(v -> slotCount = v, () -> te != null ? te.getSlotCount() : -1));
-		addDataSlot(DataSlots.create(v -> freeCount = v, () -> te != null ? te.getFreeCount() : -1));
+		addDataSlot(DataSlots.create(v -> {
+			if (!exactSlotCounts)slotCount = v;
+		}, () -> te != null ? Math.min(te.getSlotCount(), Short.MAX_VALUE) : -1));
+		addDataSlot(DataSlots.create(v -> {
+			if (!exactSlotCounts)freeCount = v;
+		}, () -> te != null ? Math.min(te.getFreeCount(), Short.MAX_VALUE) : -1));
 	}
 
 	private void updateGui() {
@@ -219,10 +226,22 @@ public class StorageTerminalMenu extends RecipeBookMenu implements IDataReceiver
 	public void broadcastChanges() {
 		if(te == null)return;
 		Map<StoredItemStack, StoredItemStack> itemsCount = te.getStacks();
-		sync.update(te.getChangeCount(), itemsCount, (ServerPlayer) pinv.player, !te.getLastSearch().equals(search) ? tag -> {
-			search = te.getLastSearch();
-			tag.putString("s", search);
-		} : null);
+		String nextSearch = te.getLastSearch();
+		int nextSlotCount = te.getSlotCount();
+		int nextFreeCount = te.getFreeCount();
+		boolean searchChanged = !nextSearch.equals(search);
+		boolean countsChanged = nextSlotCount != lastSlotCount || nextFreeCount != lastFreeCount;
+		Consumer<CompoundTag> extraSync = searchChanged || countsChanged ? tag -> {
+			if (searchChanged)tag.putString("s", nextSearch);
+			if (countsChanged) {
+				tag.putInt("tsc", nextSlotCount);
+				tag.putInt("tfc", nextFreeCount);
+			}
+		} : null;
+		sync.update(te.getChangeCount(), itemsCount, (ServerPlayer) pinv.player, extraSync);
+		search = nextSearch;
+		lastSlotCount = nextSlotCount;
+		lastFreeCount = nextFreeCount;
 		super.broadcastChanges();
 	}
 
@@ -238,7 +257,19 @@ public class StorageTerminalMenu extends RecipeBookMenu implements IDataReceiver
 			pinv.setChanged();
 		}
 		message.getString("s").ifPresent(s -> this.search = s);
+		message.getInt("tsc").ifPresent(v -> {
+			slotCount = Math.max(0, v);
+			exactSlotCounts = true;
+		});
+		message.getInt("tfc").ifPresent(v -> {
+			freeCount = Math.max(0, v);
+			exactSlotCounts = true;
+		});
 		if(onPacket != null)onPacket.run();
+	}
+
+	public boolean hasExactSlotCounts() {
+		return exactSlotCounts;
 	}
 
 	@Override

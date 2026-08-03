@@ -13,7 +13,6 @@ import java.util.stream.Collectors;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.Mth;
 import net.minecraft.world.Containers;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.player.Inventory;
@@ -185,8 +184,8 @@ public class StorageTerminalBlockEntity extends PlatformBlockEntity implements M
 				});
 				items.replaceAll((k, v) -> new StoredItemStack(v));
 			}
-			slotCount = Mth.clamp(ii.getSlotCount(), 0, Short.MAX_VALUE);
-			freeCount = Mth.clamp(ii.getFreeSlotCount(), 0, Short.MAX_VALUE);
+			slotCount = Math.max(0, ii.getSlotCount());
+			freeCount = Math.max(0, ii.getFreeSlotCount());
 			changeCount++;
 			long elapsedMs = (System.nanoTime() - start) / 1_000_000L;
 			if (Config.get().terminalScanDebug || elapsedMs > 250L) {

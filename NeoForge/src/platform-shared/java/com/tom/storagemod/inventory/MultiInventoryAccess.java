@@ -148,20 +148,22 @@ public abstract class MultiInventoryAccess implements IInventoryAccess {
 
 	@Override
 	public int getFreeSlotCount() {
-		int c = 0;
+		long c = 0;
 		for (int i = 0;i<connected.size();i++) {
-			c += connected.get(i).getFreeSlotCount();
+			c += Math.max(0, connected.get(i).getFreeSlotCount());
+			if (c >= Integer.MAX_VALUE)return Integer.MAX_VALUE;
 		}
-		return c;
+		return (int) c;
 	}
 
 	@Override
 	public int getSlotCount() {
-		int c = 0;
+		long c = 0;
 		for (int i = 0;i<connected.size();i++) {
-			c += connected.get(i).getSlotCount();
+			c += Math.max(0, connected.get(i).getSlotCount());
+			if (c >= Integer.MAX_VALUE)return Integer.MAX_VALUE;
 		}
-		return c;
+		return (int) c;
 	}
 
 	public void clear() {

@@ -21,7 +21,7 @@ public record WorldPos(ResourceKey<Level> dim, BlockPos pos) {
 
 	public BlockEntity getBlockEntity(ServerLevel world) {
 		Level dim = world.getServer().getLevel(this.dim);
-		if(!dim.isLoaded(pos))return null;
+		if(dim == null || !dim.isLoaded(pos))return null;
 		return dim.getBlockEntity(pos);
 	}
 }

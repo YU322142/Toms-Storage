@@ -7,6 +7,7 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Objects;
 import java.util.Queue;
 import java.util.Set;
 import java.util.UUID;
@@ -68,7 +69,13 @@ public class InventoryCableConnectorBlockEntity extends PaintedBlockEntity imple
 		if (!level.isClientSide()) {
 			BlockState state = level.getBlockState(worldPosition);
 			Direction facing = state.getValue(InventoryCableConnectorBlock.FACING);
-			block.onLoad(level, worldPosition.relative(facing), facing.getOpposite(), this);
+			BlockPos target = worldPosition.relative(facing);
+			block.onLoad(level, target, facing.getOpposite(), this);
+			if (channel != null && level.isLoaded(target) && level.getBlockState(target).is(Blocks.BEACON)) {
+				Channel chn = RemoteConnections.get(level).getChannel(channel);
+				if (chn != null)chn.register((ServerLevel) level, worldPosition);
+			}
+			lastCableBuildTopology = null;
 		}
 	}
 
@@ -266,7 +273,13 @@ public class InventoryCableConnectorBlockEntity extends PaintedBlockEntity imple
 	}
 
 	public void setChannel(UUID chn) {
+		if (Objects.equals(channel, chn))return;
+		if (channel != null && level instanceof ServerLevel serverLevel) {
+			Channel oldChannel = RemoteConnections.get(level).getChannel(channel);
+			if (oldChannel != null)oldChannel.unregister(serverLevel, worldPosition);
+		}
 		this.channel = chn;
+		lastCableBuildTopology = null;
 		setChanged();
 	}
 

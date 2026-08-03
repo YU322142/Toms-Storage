@@ -20,6 +20,14 @@ de-duplication rules.
   tables tolerate temporarily unavailable handlers.
 - Large terminal scans use bounded worker execution and avoid repeatedly
   restarting the complete network scan.
+- Terminal total/free slot counters use the existing terminal update payload to
+  carry complete non-negative 32-bit values while preserving the original menu
+  data-slot layout for older clients. New clients no longer show the old
+  `many/?` sentinel above 32,767 slots.
+- Cable scans that stop at an unloaded chunk are marked incomplete and retried
+  at most once every 100 ticks. Remote connectors register as they load and
+  stale channel memberships are rejected, so staggered chunk loading after a
+  server restart can rebuild the complete graph without replacing a block.
 
 Priority order remains part of candidate selection: the highest-priority route
 is considered first, and distinct physical inventories remain distinct.
@@ -30,6 +38,8 @@ The branch has been checked with:
 
 - Fabric `remapJar` for Minecraft 1.21.11.
 - NeoForge `compileJava`.
+- Terminal menu compatibility: both the base and modified menus register six
+  data slots, while exact counters travel as optional NBT integer fields.
 - The dependency-free regression harness in `tools/regression`, including
   2,068 candidates sharing one Create controller and two different logical
   routes resolving to the same physical root.
