@@ -1,4 +1,12 @@
 ## Tom's Simple Storage Mod
+
+> [!IMPORTANT]
+> This branch is an unofficial Minecraft 1.21.11 stability/performance fork of
+> [tom5454/Toms-Storage](https://github.com/tom5454/Toms-Storage). It preserves
+> the original MIT license and attribution; it is not an official upstream
+> release and is not endorsed by the upstream author. See
+> [FORK_NOTES.md](FORK_NOTES.md) for the exact scope and verification status.
+
 ![Banner](https://raw.githubusercontent.com/tom5454/Toms-Storage/master/banner.png)
 [![Downloads](https://cf.way2muchnoise.eu/full_378609_downloads.svg)](https://www.curseforge.com/minecraft/mc-mods/toms-storage) [![Supported versions](https://cf.way2muchnoise.eu/versions/378609.svg)](https://www.curseforge.com/minecraft/mc-mods/toms-storage) [![Downloads](https://cf.way2muchnoise.eu/full_396826_downloads.svg)](https://www.curseforge.com/minecraft/mc-mods/toms-storage-fabric) [![Supported versions](https://cf.way2muchnoise.eu/versions/396826.svg)](https://www.curseforge.com/minecraft/mc-mods/toms-storage-fabric) [![Modrinth Downloads](https://img.shields.io/modrinth/dt/XZNI4Cpy?color=30b27c&label=Modrinth%20Downloads&logo=modrinth)](https://modrinth.com/mod/XZNI4Cpy)  
 [![Requires Fabric API](https://i.imgur.com/Ol1Tcf8.png)](https://www.curseforge.com/minecraft/mc-mods/fabric-api)  On Fabric [Indium](https://www.curseforge.com/minecraft/mc-mods/indium) is required if you have Sodium installed!  
