@@ -11,6 +11,8 @@ group = mod_group_id
 
 repositories {
     mavenLocal()
+    maven { url = 'https://maven.aliyun.com/repository/public' }
+    maven { url = 'https://maven.aliyun.com/repository/central' }
     maven {
         url = "https://maven.theillusivec4.top/"
     }
@@ -93,8 +95,8 @@ sourceSets {
 	main {
 		java {
 			srcDir "src/platform-shared/java"
-			//*if(!useLib)*/exclude "com/tom/storagemod/rei/**"
-			//*if(!useLib)*/exclude "com/tom/storagemod/jei/**"
+			/*if(!useLib)*/exclude "com/tom/storagemod/rei/**"
+			/*if(!useLib)*/exclude "com/tom/storagemod/jei/**"
 			/*if(!useLib)*/exclude "com/tom/storagemod/emi/**"
 			/*if(!useLib)*/exclude "com/tom/storagemod/top/**"
 			///*if(!useLib)*/exclude "com/tom/storagemod/jade/**"
@@ -193,6 +195,10 @@ tasks.withType(ProcessResources).configureEach {
 
 java {
     withSourcesJar()
+}
+
+jar {
+    from "../LICENSE"
 }
 
 // Example configuration to allow publishing using the maven-publish plugin
