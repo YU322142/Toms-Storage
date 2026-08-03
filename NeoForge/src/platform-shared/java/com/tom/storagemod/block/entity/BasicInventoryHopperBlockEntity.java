@@ -26,6 +26,7 @@ public class BasicInventoryHopperBlockEntity extends AbstractInventoryHopperBloc
 	public int waiting = 0;
 	private ItemPredicate filterPred;
 	private InventorySlot topSlot;
+	private InventorySlot bottomSlot;
 
 	public BasicInventoryHopperBlockEntity(BlockPos pos, BlockState state) {
 		super(Content.basicInvHopperBE.get(), pos, state);
@@ -84,20 +85,31 @@ public class BasicInventoryHopperBlockEntity extends AbstractInventoryHopperBloc
 
 		IInventoryChangeTracker tt = top.tracker();
 		long t = tt.getChangeTracker(level);
-		if (topChange != t) {
+		boolean topChanged = topChange != t;
+		if (topChanged) {
 			topChange = t;
 			waiting = 0;
 			topSlot = null;
-		} else cooldown = midCd;
+			bottomSlot = null;
+		} else {
+			cooldown = midCd;
+		}
 		if (waiting == 1)return;
 
 		IInventoryChangeTracker bt = bottom.tracker();
 		long b = bt.getChangeTracker(level);
-		if (bottomChange != b) {
+		boolean bottomChanged = bottomChange != b;
+		if (bottomChanged) {
 			bottomChange = b;
 			waiting = 0;
-		} else cooldown = midCd;
+			bottomSlot = null;
+		} else {
+			cooldown = midCd;
+		}
 		if (waiting == 2)return;
+
+		// Both sides unchanged and blocked: stay idle without slot scans.
+		if (!topChanged && !bottomChanged && waiting == 1)return;
 
 		boolean topWasNull = topSlot == null;
 		if(hasFilter)filterPred.updateState();
@@ -116,6 +128,7 @@ public class BasicInventoryHopperBlockEntity extends AbstractInventoryHopperBloc
 
 		ItemStack is = topSlot.getStack();
 		if (is.isEmpty()) {
+			topSlot = null;
 			waiting = 3;
 			cooldown = fastCd;
 			return;
@@ -127,16 +140,23 @@ public class BasicInventoryHopperBlockEntity extends AbstractInventoryHopperBloc
 			return;
 		}
 
-		InventorySlot bottomSlot = bt.findSlotDest(st);
+		// Reuse destination slot while bottom inventory is unchanged.
+		if (bottomSlot == null || bottomChanged || waiting == 3) {
+			bottomSlot = bt.findSlotDest(st);
+		}
 		if (bottomSlot == null) {
+			// Keep scanning other source slots; destination may accept a different item.
 			waiting = 3;
 			cooldown = baseCd;
 			return;
 		}
 
 		if (topSlot.transferTo(1, bottomSlot)) {
+			waiting = 0;
 			cooldown = baseCd;
 		} else {
+			// Destination rejected this stack; rescan both sides next attempt.
+			bottomSlot = null;
 			waiting = 3;
 			cooldown = baseCd;
 		}

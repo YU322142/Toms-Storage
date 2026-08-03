@@ -37,6 +37,7 @@ public class BlockFilter implements IFilter {
 	private ItemFilter itemFilter = ItemFilter.TRUE;
 	private boolean filterNeedsUpdate = true;
 	private boolean multiblockFilled;
+	private long filterRevision;
 
 	public static record BlockFilterState(BlockPos pos, List<BlockPos> connected, boolean skip, Direction side, ItemStack filter, Priority priority, boolean keepLast) {}
 
@@ -76,6 +77,7 @@ public class BlockFilter implements IFilter {
 		this.priority = state.priority();
 		this.keepLast = state.keepLast();
 		multiblockFilled = true;
+		filterRevision++;
 	}
 
 	public Set<BlockPos> getConnectedBlocks() {
@@ -101,19 +103,28 @@ public class BlockFilter implements IFilter {
 	}
 
 	public IInventoryAccess wrap(Level level, IInventoryAccess acc) {
+		refresh(level);
+		if (acc instanceof PlatformFilteredInventoryAccess f) {
+			MultiFilter mf = new MultiFilter(f.getFilter(), this);
+			return new PlatformFilteredInventoryAccess(f.getActualInventory(), mf);
+		}
+		return new PlatformFilteredInventoryAccess(acc, this);
+	}
+
+	/**
+	 * Rebuild the live predicate when the filter stack changes. Existing wrappers
+	 * reference this BlockFilter and immediately observe the refreshed predicate.
+	 */
+	public void refresh(Level level) {
 		ItemStack filter = this.filter.getItem(0);
 		if (filterNeedsUpdate || !itemFilter.configMatch(filter)) {
+			filterRevision++;
 			if (filter.getItem() instanceof IItemFilter f) {
 				itemFilter = f.createFilter(new BlockFaceReference(level, pos, side), filter);
 			} else
 				itemFilter = ItemFilter.TRUE;
 			filterNeedsUpdate = false;
 		}
-		if (acc instanceof PlatformFilteredInventoryAccess f) {
-			MultiFilter mf = new MultiFilter(f.getFilter(), this);
-			return new PlatformFilteredInventoryAccess(f.getActualInventory(), mf);
-		}
-		return new PlatformFilteredInventoryAccess(acc, this);
 	}
 
 	public boolean skip() {
@@ -159,7 +170,10 @@ public class BlockFilter implements IFilter {
 	}
 
 	public void setSide(Direction side) {
-		this.side = side;
+		if (this.side != side) {
+			this.side = side;
+			markFilterDirty();
+		}
 	}
 
 	public void addConnected(Level level, BlockPos pos) {
@@ -174,11 +188,19 @@ public class BlockFilter implements IFilter {
 	}
 
 	public void setKeepLast(boolean keepLast) {
-		this.keepLast = keepLast;
+		if (this.keepLast != keepLast) {
+			this.keepLast = keepLast;
+			filterRevision++;
+		}
 	}
 
 	public void markFilterDirty() {
 		filterNeedsUpdate = true;
+	}
+
+	@Override
+	public long getRevision() {
+		return filterRevision;
 	}
 
 	private void fillMultiblock(Level level) {

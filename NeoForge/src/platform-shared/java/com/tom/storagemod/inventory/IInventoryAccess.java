@@ -46,6 +46,27 @@ public interface IInventoryAccess extends IChangeTrackerAccess, IProxy {
 	@Override
 	IInventoryAccess getRootHandler(Set<IProxy> dejaVu);
 
+	default Object getTrackingKey() {
+		return this;
+	}
+
+	/**
+	 * Cheap topology token. It may include a dynamic proxy root while
+	 * getTrackingKey remains the logical de-duplication key.
+	 */
+	default Object getTopologyKey() {
+		return getTrackingKey();
+	}
+
+	/**
+	 * Second-stage de-duplication key after proxy resolution. Implementations may
+	 * return a canonical physical key when several access objects expose the same
+	 * inventory; the default preserves the original root-based algorithm.
+	 */
+	default Object getRootDeduplicationKey(IInventoryAccess root) {
+		return root;
+	}
+
 	@SuppressWarnings("unchecked")
 	default <T> T getPlatformHandler() {
 		T t = (T) get();
@@ -65,9 +86,14 @@ public interface IInventoryAccess extends IChangeTrackerAccess, IProxy {
 	}
 
 	public static interface IInventoryChangeTracker {
+		public static record TrackedStack(Object source, StoredItemStack stack) {}
+
 		long getChangeTracker(Level level);
 
 		Stream<StoredItemStack> streamWrappedStacks(boolean parallel);
+		default Stream<TrackedStack> streamTrackedStacks(boolean parallel) {
+			return streamWrappedStacks(parallel).map(s -> new TrackedStack(null, s));
+		}
 		long countItems(StoredItemStack filter);
 		InventorySlot findSlot(ItemPredicate filter, boolean findEmpty);
 		InventorySlot findSlotAfter(InventorySlot slot, ItemPredicate filter, boolean findEmpty, boolean loop);
@@ -80,6 +106,11 @@ public interface IInventoryAccess extends IChangeTrackerAccess, IProxy {
 			@Override
 			public Stream<StoredItemStack> streamWrappedStacks(boolean parallel) {
 				return delegate.streamWrappedStacks(parallel);
+			}
+
+			@Override
+			public Stream<TrackedStack> streamTrackedStacks(boolean parallel) {
+				return delegate.streamTrackedStacks(parallel);
 			}
 
 			@Override

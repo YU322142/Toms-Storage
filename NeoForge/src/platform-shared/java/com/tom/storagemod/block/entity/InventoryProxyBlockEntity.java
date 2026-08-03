@@ -20,6 +20,8 @@ public class InventoryProxyBlockEntity extends PaintedBlockEntity implements IIn
 		}
 	};
 	private PlatformProxyInventoryAccess proxy = new PlatformProxyInventoryAccess(block);
+	private BlockPos targetPos;
+	private Direction targetSide;
 
 	public InventoryProxyBlockEntity(BlockPos pos, BlockState state) {
 		super(Content.invProxyBE.get(), pos, state);
@@ -29,14 +31,25 @@ public class InventoryProxyBlockEntity extends PaintedBlockEntity implements IIn
 	public void onLoad() {
 		super.onLoad();
 		if (!level.isClientSide()) {
-			BlockState state = level.getBlockState(worldPosition);
-			Direction facing = state.getValue(AbstractInventoryHopperBlock.FACING);
-			block.onLoad(level, worldPosition.relative(facing), facing.getOpposite(), this);
+			refreshTarget();
+		}
+	}
+
+	private void refreshTarget() {
+		BlockState state = level.getBlockState(worldPosition);
+		Direction facing = state.getValue(AbstractInventoryHopperBlock.FACING);
+		BlockPos nextTarget = worldPosition.relative(facing);
+		Direction nextSide = facing.getOpposite();
+		if (!nextTarget.equals(targetPos) || nextSide != targetSide) {
+			targetPos = nextTarget.immutable();
+			targetSide = nextSide;
+			block.onLoad(level, targetPos, targetSide, this);
 		}
 	}
 
 	@Override
 	public IInventoryAccess getInventoryAccess() {
+		if (level != null && !level.isClientSide())refreshTarget();
 		return proxy;
 	}
 }

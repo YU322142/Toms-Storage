@@ -23,17 +23,26 @@ public class PlatformFilteredInventoryAccess extends FilteringStorage<ItemVarian
 	private BlankVariantView<ItemVariant> nullSlot = new BlankVariantView<>(ItemVariant.blank(), 0);
 	private final IInventoryAccess acc;
 	private final IFilter filter;
-	private final InventoryChangeTracker tracker;
+	private InventoryChangeTracker tracker;
+	private long filterRevision = Long.MIN_VALUE;
 
 	public PlatformFilteredInventoryAccess(IInventoryAccess acc, IFilter filter) {
 		super(acc::getPlatformHandler);
 		this.acc = acc;
 		this.filter = filter;
-		this.tracker = new InventoryChangeTracker(acc.getPlatformHandler()) {
+	}
+
+	private InventoryChangeTracker createTracker() {
+		return new InventoryChangeTracker(acc.getPlatformHandler()) {
 
 			@Override
 			protected boolean checkFilter(StoredItemStack stack) {
 				return filter.getItemPred().test(stack);
+			}
+
+			@Override
+			protected boolean checkFilter(ItemVariant resource, long count) {
+				return filter.getItemPred().test(new StoredItemStack(resource.toStack(), count, resource.hashCode()));
 			}
 
 			@Override
@@ -74,6 +83,16 @@ public class PlatformFilteredInventoryAccess extends FilteringStorage<ItemVarian
 
 	@Override
 	public IInventoryChangeTracker tracker() {
+		if (tracker == null) {
+			tracker = createTracker();
+		} else {
+			tracker.refresh(acc.getPlatformHandler());
+		}
+		long revision = filter.getRevision();
+		if (filterRevision != revision) {
+			filterRevision = revision;
+			tracker.invalidate();
+		}
 		return tracker;
 	}
 
@@ -218,4 +237,21 @@ public class PlatformFilteredInventoryAccess extends FilteringStorage<ItemVarian
 	public IInventoryAccess getActualInventory() {
 		return acc;
 	}
+
+	@Override
+	public Object getTrackingKey() {
+		return new FilteredTrackingKey(acc.getTrackingKey(), filter.getRouteKey());
+	}
+
+	@Override
+	public Object getTopologyKey() {
+		return new FilteredTrackingKey(acc.getTopologyKey(), filter.getRouteKey());
+	}
+
+	@Override
+	public Object getRootDeduplicationKey(IInventoryAccess root) {
+		return acc.getRootDeduplicationKey(root);
+	}
+
+	private static record FilteredTrackingKey(Object access, Object filterRoute) {}
 }

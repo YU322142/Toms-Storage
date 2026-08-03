@@ -24,9 +24,11 @@ import net.neoforged.neoforge.common.ModConfigSpec.IntValue;
 public class Config {
 	private static final Config INSTANCE = new Config();
 
-	public boolean onlyTrims, runMultithreaded;
+	public boolean onlyTrims, runMultithreaded, terminalScanDebug;
 	public int invConnectorScanRange;
 	public int invConnectorCableRange = 0;
+	public int terminalScanThreads;
+	public int terminalRecalcCooldownTicks;
 	public int wirelessRange;
 	public int advWirelessRange;
 	public int wirelessTermBeaconLvl, wirelessTermBeaconLvlCrossDim;
@@ -43,8 +45,10 @@ public class Config {
 	public static class Server {
 		public IntValue invConnectorScanRange;
 		public IntValue invConnectorCableRange;
+		public IntValue terminalScanThreads;
+		public IntValue terminalRecalcCooldownTicks;
 		public IntValue wirelessRange;
-		public BooleanValue onlyTrimsConnect, runMultithreaded;
+		public BooleanValue onlyTrimsConnect, runMultithreaded, terminalScanDebug;
 		public IntValue advWirelessRange;
 		public IntValue wirelessTermBeaconLvl, wirelessTermBeaconLvlCrossDim;
 		public IntValue invLinkBeaconLvl, invLinkBeaconRange, invLinkBeaconLvlSameDim, invLinkBeaconLvlCrossDim;
@@ -111,6 +115,18 @@ public class Config {
 					translation("config.toms_storage.run_multithreaded").
 					define("runMultithreaded", true);
 
+			terminalScanThreads = builder.comment("Terminal inventory scan worker threads. 0 means automatic. Automatic keeps two CPU threads free for the server and IO.").
+					translation("config.toms_storage.terminal_scan_threads").
+					defineInRange("terminalScanThreads", 0, 0, 64);
+
+			terminalRecalcCooldownTicks = builder.comment("Minimum ticks between storage terminal item list recalculations. 0 disables throttling.").
+					translation("config.toms_storage.terminal_recalc_cooldown_ticks").
+					defineInRange("terminalRecalcCooldownTicks", 10, 0, 200);
+
+			terminalScanDebug = builder.comment("Log terminal inventory scan diagnostics. Useful for debugging duplicate counts and slow networks.").
+					translation("config.toms_storage.terminal_scan_debug").
+					define("terminalScanDebug", false);
+
 			basicHopperCooldown = builder.comment("Base tick cooldown for Basic Inventory Hopper item transfer").
 					translation("config.toms_storage.basic_hopper_cooldown").
 					defineInRange("basicHopperCooldown", 10, 1, 200);
@@ -174,6 +190,9 @@ public class Config {
 			invLinkBeaconLvlSameDim = SERVER.invLinkBeaconLvlSameDim.get();
 			invLinkBeaconLvlCrossDim = SERVER.invLinkBeaconLvlCrossDim.get();
 			runMultithreaded = SERVER.runMultithreaded.getAsBoolean();
+			terminalScanThreads = SERVER.terminalScanThreads.get();
+			terminalRecalcCooldownTicks = SERVER.terminalRecalcCooldownTicks.get();
+			terminalScanDebug = SERVER.terminalScanDebug.getAsBoolean();
 			basicHopperCooldown = SERVER.basicHopperCooldown.get();
 			//inventoryConnectorMaxSlots = SERVER.inventoryConnectorMaxSlots.getAsInt();
 		} else if(modConfig.getType() == Type.COMMON) {

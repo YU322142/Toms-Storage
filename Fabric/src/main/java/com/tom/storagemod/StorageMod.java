@@ -11,6 +11,7 @@ import org.apache.logging.log4j.Logger;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
+import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.Event;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerBlockEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
@@ -26,9 +27,13 @@ import net.fabricmc.fabric.api.transfer.v1.item.InventoryStorage;
 import net.fabricmc.fabric.api.transfer.v1.item.ItemStorage;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.core.BlockPos;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.TickTask;
+import net.minecraft.server.permissions.Permissions;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.ItemStack;
@@ -39,6 +44,7 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 
 import com.tom.storagemod.api.MultiblockInventoryAPI;
+import com.tom.storagemod.block.entity.StorageTerminalBlockEntity;
 import com.tom.storagemod.inventory.BlockFilter;
 import com.tom.storagemod.inventory.PlatformItemHandler;
 import com.tom.storagemod.inventory.VanillaMultiblockInventories;
@@ -51,6 +57,7 @@ import com.tom.storagemod.platform.PlatformItem;
 import com.tom.storagemod.util.IDataReceiver;
 import com.tom.storagemod.util.PlayerInvUtil;
 import com.tom.storagemod.util.TickerUtil.OnLoadListener;
+import com.tom.storagemod.util.WorldStates;
 
 import io.netty.buffer.ByteBufOutputStream;
 import me.shedaniel.autoconfig.AutoConfig;
@@ -122,6 +129,22 @@ public class StorageMod implements ModInitializer {
 		ServerLifecycleEvents.SERVER_STARTING.register(server -> {
 			CONFIG = LOADED_CONFIG;
 			blockedBlocks = null;
+			WorldStates.clearWorldStates();
+			StorageTerminalBlockEntity.clearLoadedTerminals();
+			LOGGER.info("Tom's Storage cache validation: cleared startup world state caches");
+		});
+		ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
+			WorldStates.clearWorldStates();
+			StorageTerminalBlockEntity.clearLoadedTerminals();
+		});
+
+		CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> {
+			dispatcher.register(Commands.literal("toms_storage")
+					.requires(source -> source.permissions().hasPermission(Permissions.COMMANDS_ADMIN))
+					.then(Commands.literal("recalc").executes(context -> recalculateStorageTerminals(context.getSource()))));
+			dispatcher.register(Commands.literal("tomsstorage")
+					.requires(source -> source.permissions().hasPermission(Permissions.COMMANDS_ADMIN))
+					.then(Commands.literal("recalc").executes(context -> recalculateStorageTerminals(context.getSource()))));
 		});
 
 		ItemStorage.SIDED.registerForBlockEntity((be, side) -> PlatformItemHandler.of(be), Content.connectorBE.get());
@@ -178,5 +201,13 @@ public class StorageMod implements ModInitializer {
 		/*if (FabricLoader.getInstance().isModLoaded("sophisticatedcore")) {
 			SophisticatedDoubleBlocks.register();
 		}*/
+	}
+
+	private static int recalculateStorageTerminals(CommandSourceStack source) {
+		WorldStates.clearWorldStates();
+		int terminals = StorageTerminalBlockEntity.forceRecalculateLoadedTerminals();
+		source.sendSuccess(() -> Component.literal("Tom's Storage recalculated " + terminals + " loaded storage terminals."), true);
+		LOGGER.info("Tom's Storage manual cache recalculation completed for {} loaded terminals", terminals);
+		return terminals;
 	}
 }

@@ -17,7 +17,10 @@ import me.shedaniel.autoconfig.annotation.ConfigEntry.Gui.Tooltip;
 @me.shedaniel.autoconfig.annotation.Config(name = "toms_storage")
 public class Config implements ConfigData {
 	public boolean onlyTrims = false, runMultithreaded = true;
+	public boolean terminalScanDebug = false;
 	public int invConnectorScanRange = 16;
+	public int terminalScanThreads = 0;
+	public int terminalRecalcCooldownTicks = 10;
 	public int wirelessRange = 16;
 	public int invConnectorMaxCables = 2048;
 	public int advWirelessRange = 64;

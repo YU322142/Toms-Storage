@@ -2,6 +2,7 @@ package com.tom.storagemod.inventory;
 
 import java.lang.ref.WeakReference;
 import java.util.Arrays;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 import net.minecraft.world.item.ItemStack;
@@ -17,7 +18,7 @@ import com.tom.storagemod.inventory.filter.ItemPredicate;
 
 public class InventoryChangeTracker implements IInventoryChangeTracker, IMultiThreadedTracker<NeoStack[], Long>, IChangeNotifier {
 	public static final InventoryChangeTracker NULL = new InventoryChangeTracker(null);
-	private final WeakReference<ResourceHandler<ItemResource>> itemHandler;
+	private WeakReference<ResourceHandler<ItemResource>> itemHandler;
 	private long lastUpdate, lastChange;
 	private StoredItemStack[] lastItems = new StoredItemStack[0];
 
@@ -86,6 +87,17 @@ public class InventoryChangeTracker implements IInventoryChangeTracker, IMultiTh
 	}
 
 	@Override
+	public Stream<IInventoryChangeTracker.TrackedStack> streamTrackedStacks(boolean parallel) {
+		ResourceHandler<ItemResource> h = itemHandler.get();
+		if (h == null)return Stream.empty();
+		return IntStream.range(0, lastItems.length).
+				filter(i -> lastItems[i] != null).
+				mapToObj(i -> new IInventoryChangeTracker.TrackedStack(new SlotTrackingKey(h, i), lastItems[i]));
+	}
+
+	private static record SlotTrackingKey(ResourceHandler<ItemResource> handler, int slot) {}
+
+	@Override
 	public long countItems(StoredItemStack filter) {
 		ResourceHandler<ItemResource> h = itemHandler.get();
 		if (h == null)return 0;
@@ -151,6 +163,18 @@ public class InventoryChangeTracker implements IInventoryChangeTracker, IMultiTh
 		if (lastItems.length > slot.getId() && updateChange(slot.getId(), slot.getNeoStack())) {
 			lastChange = System.nanoTime();
 		}
+	}
+
+	public void refresh(ResourceHandler<ItemResource> handler) {
+		if (itemHandler.get() == handler)return;
+		itemHandler = new WeakReference<>(handler);
+		invalidate();
+	}
+
+	public void invalidate() {
+		lastUpdate = Long.MIN_VALUE;
+		lastChange = System.nanoTime();
+		lastItems = new StoredItemStack[0];
 	}
 
 	@Override

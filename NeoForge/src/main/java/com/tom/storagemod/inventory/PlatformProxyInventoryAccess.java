@@ -120,4 +120,19 @@ public class PlatformProxyInventoryAccess implements PlatformInventoryAccess, Re
 		calling = false;
 		return c;
 	}
+
+	@Override
+	public Object getTrackingKey() {
+		return access.getTrackingKey();
+	}
+
+	@Override
+	public Object getTopologyKey() {
+		return access.getTopologyKey();
+	}
+
+	@Override
+	public Object getRootDeduplicationKey(IInventoryAccess root) {
+		return access.getRootDeduplicationKey(root);
+	}
 }

@@ -1,5 +1,9 @@
 package com.tom.storagemod.inventory;
 
+import java.lang.reflect.Method;
+import java.util.Collections;
+import java.util.IdentityHashMap;
+import java.util.Optional;
 import java.util.Set;
 
 import org.jetbrains.annotations.Nullable;
@@ -18,6 +22,7 @@ import net.neoforged.neoforge.transfer.ResourceHandler;
 import net.neoforged.neoforge.transfer.item.ItemResource;
 
 import com.tom.storagemod.block.entity.BlockFilterAttachment;
+import com.tom.storagemod.components.WorldPos;
 import com.tom.storagemod.platform.Platform;
 import com.tom.storagemod.util.IValidInfo;
 import com.tom.storagemod.util.WorldStates;
@@ -57,13 +62,44 @@ public interface PlatformInventoryAccess extends IInventoryAccess {
 	};
 
 	public static class BlockInventoryAccess implements PlatformInventoryAccess {
+		private static final ClassValue<Optional<Method>> CONTROLLER_METHOD = new ClassValue<>() {
+			@Override
+			protected Optional<Method> computeValue(Class<?> type) {
+				Class<?> current = type;
+				while (current != null && !current.getSimpleName().equals("ItemVaultBlockEntity")) {
+					current = current.getSuperclass();
+				}
+				if (current == null)return Optional.empty();
+				try {
+					return Optional.of(type.getMethod("getController"));
+				} catch (ReflectiveOperationException e) {
+					return Optional.empty();
+				}
+			}
+		};
 		private boolean valid;
 		private BlockCapabilityCache<ResourceHandler<ItemResource>, @Nullable Direction> itemCache;
+		private WorldPos trackingPos;
+		private Level trackingLevel;
+		private BlockPos inventoryPos;
+		private Direction side;
+		private IValidInfo validityInfo;
+		private boolean createItemVault;
+		private long lastTrackingCheck = Long.MIN_VALUE;
+		private WorldPos dynamicTrackingPos;
 		private IInventoryChangeTracker.Delegate tracker = new IInventoryChangeTracker.Delegate();
 
 		public void onLoad(Level level, BlockPos worldPosition, Direction side, IValidInfo isValid) {
 			valid = true;
-			itemCache = BlockCapabilityCache.create(Capabilities.Item.BLOCK, (ServerLevel) level, worldPosition, side, () -> valid && isValid.isObjectValid(), this::onInvalid);
+			itemCache = null;
+			trackingLevel = level;
+			inventoryPos = worldPosition.immutable();
+			this.side = side;
+			validityInfo = isValid;
+			createItemVault = isCreateItemVault(level, worldPosition);
+			trackingPos = new WorldPos(level.dimension(), inventoryPos);
+			dynamicTrackingPos = trackingPos;
+			lastTrackingCheck = Long.MIN_VALUE;
 		}
 
 		protected void onInvalid() {
@@ -81,24 +117,50 @@ public interface PlatformInventoryAccess extends IInventoryAccess {
 
 		@Override
 		public @Nullable ResourceHandler<ItemResource> get() {
-			return itemCache == null || !valid ? null : itemCache.getCapability();
+			refreshInventoryKind();
+			BlockCapabilityCache<ResourceHandler<ItemResource>, @Nullable Direction> cache = getOrCreateCache();
+			return cache == null ? null : cache.getCapability();
+		}
+
+		private BlockCapabilityCache<ResourceHandler<ItemResource>, @Nullable Direction> getOrCreateCache() {
+			if (!valid)return null;
+			if (itemCache == null && trackingLevel instanceof ServerLevel serverLevel && inventoryPos != null) {
+				itemCache = BlockCapabilityCache.create(Capabilities.Item.BLOCK, serverLevel, inventoryPos, side,
+						() -> valid && validityInfo != null && validityInfo.isObjectValid(), this::onInvalid);
+			}
+			return itemCache;
 		}
 
 		public static boolean hasInventoryAt(Level level, BlockPos pos, BlockState state, Direction direction) {
+			if (isCreateItemVault(level, pos)) {
+				BlockEntity blockEntity = level.getBlockEntity(pos);
+				if (blockEntity != null)return true;
+			}
 			return level.getCapability(Capabilities.Item.BLOCK, pos, state, null, direction) != null;
 		}
 
 		@Override
 		public void markInvalid() {
 			valid = false;
+			itemCache = null;
+			trackingPos = null;
+			trackingLevel = null;
+			inventoryPos = null;
+			side = null;
+			validityInfo = null;
+			createItemVault = false;
+			dynamicTrackingPos = null;
 		}
 
 		public boolean exists() {
-			return valid && itemCache.getCapability() != null;
+			return get() != null;
 		}
 
 		@Override
 		public IInventoryAccess getRootHandler(Set<IProxy> dejaVu) {
+			// Create item vaults are known physical inventories, not Tom's Storage
+			// proxies. Avoid materializing their capability during de-duplication.
+			if (refreshInventoryKind())return this;
 			if (get() instanceof IProxy p) {
 				if (dejaVu.add(p)) {
 					return p.getRootHandler(dejaVu);
@@ -110,8 +172,87 @@ public interface PlatformInventoryAccess extends IInventoryAccess {
 		}
 
 		@Override
+		public Object getTrackingKey() {
+			boolean vault = refreshInventoryKind();
+			if (trackingPos != null)return new BlockInventoryTrackingKey(getDynamicTrackingPos(), vault ? null : side);
+			ResourceHandler<ItemResource> handler = get();
+			return handler != null ? handler : this;
+		}
+
+		@Override
+		public Object getTopologyKey() {
+			Object trackingKey = getTrackingKey();
+			if (createItemVault || trackingLevel == null || inventoryPos == null
+					|| !trackingLevel.isLoaded(inventoryPos))return trackingKey;
+			BlockEntity blockEntity = trackingLevel.getBlockEntity(inventoryPos);
+			if (blockEntity instanceof IInventoryAccess.IInventory inventory) {
+				IInventoryAccess access = inventory.getInventoryAccess();
+				Set<IProxy> dejaVu = Collections.newSetFromMap(new IdentityHashMap<>());
+				IInventoryAccess root = access.getRootHandler(dejaVu);
+				return new BlockInventoryTopologyKey(trackingKey, root, root.getTrackingKey());
+			}
+			return trackingKey;
+		}
+
+		@Override
+		public Object getRootDeduplicationKey(IInventoryAccess root) {
+			if (refreshInventoryKind() && trackingPos != null) {
+				return new BlockInventoryTrackingKey(getDynamicTrackingPos(), null);
+			}
+			return root;
+		}
+
+		private static record BlockInventoryTrackingKey(WorldPos pos, Direction side) {}
+		private static record BlockInventoryTopologyKey(Object access, IInventoryAccess root, Object rootTrackingKey) {}
+
+		private boolean refreshInventoryKind() {
+			if (trackingLevel == null || inventoryPos == null)return createItemVault;
+			if (!trackingLevel.isLoaded(inventoryPos))return createItemVault;
+			boolean vault = isCreateItemVault(trackingLevel, inventoryPos);
+			if (vault != createItemVault) {
+				createItemVault = vault;
+				lastTrackingCheck = Long.MIN_VALUE;
+				dynamicTrackingPos = trackingPos;
+				itemCache = null;
+			}
+			return vault;
+		}
+
+		private WorldPos getDynamicTrackingPos() {
+			if (!createItemVault || trackingLevel == null || inventoryPos == null)return trackingPos;
+			if (!trackingLevel.isLoaded(inventoryPos))return dynamicTrackingPos;
+			long gameTime = trackingLevel.getGameTime();
+			if (lastTrackingCheck == gameTime)return dynamicTrackingPos;
+			lastTrackingCheck = gameTime;
+			dynamicTrackingPos = new WorldPos(trackingLevel.dimension(),
+					getCreateController(trackingLevel, inventoryPos, dynamicTrackingPos.pos()));
+			return dynamicTrackingPos;
+		}
+
+		private static BlockPos getCreateController(Level level, BlockPos pos, BlockPos fallback) {
+			if (!level.isLoaded(pos))return fallback;
+			BlockEntity blockEntity = level.getBlockEntity(pos);
+			if (blockEntity == null)return fallback;
+			Optional<Method> method = CONTROLLER_METHOD.get(blockEntity.getClass());
+			if (method.isEmpty())return pos;
+			try {
+				Object controller = method.get().invoke(blockEntity);
+				if (controller instanceof BlockPos controllerPos)return controllerPos.immutable();
+			} catch (ReflectiveOperationException e) {
+				return fallback;
+			}
+			return fallback;
+		}
+
+		private static boolean isCreateItemVault(Level level, BlockPos pos) {
+			if (!level.isLoaded(pos))return false;
+			BlockEntity blockEntity = level.getBlockEntity(pos);
+			return blockEntity != null && CONTROLLER_METHOD.get(blockEntity.getClass()).isPresent();
+		}
+
+		@Override
 		public String toString() {
-			return "BlockInventoryAccess at " + itemCache.pos();
+			return "BlockInventoryAccess at " + inventoryPos;
 		}
 	}
 
