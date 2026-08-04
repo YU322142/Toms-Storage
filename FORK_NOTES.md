@@ -24,6 +24,8 @@ de-duplication rules.
   carry complete non-negative 32-bit values while preserving the original menu
   data-slot layout for older clients. New clients no longer show the old
   `many/?` sentinel above 32,767 slots.
+- Fabric release builds include the declared JEI plugin classes again while
+  keeping JEI an optional, compile-only integration dependency.
 - Cable scans that stop at an unloaded chunk are marked incomplete and retried
   at most once every 100 ticks. Remote connectors register as they load and
   stale channel memberships are rejected, so staggered chunk loading after a
@@ -37,6 +39,13 @@ is considered first, and distinct physical inventories remain distinct.
 The branch has been checked with:
 
 - Fabric `remapJar` for Minecraft 1.21.11.
+- Fabric dedicated-server startup without JEI, through mod initialization and
+  the first-run EULA check.
+- Fabric client startup with JEI 27.4.0.22 via `-DuseJei=true`, with no broken
+  Tom's Storage JEI entrypoint reported.
+- Distribution inspection: all declared Tom's Storage JEI plugin classes are
+  present, no `mezz/jei` classes are bundled, and the ZIP has no duplicate
+  entries.
 - NeoForge `compileJava`.
 - Terminal menu compatibility: both the base and modified menus register six
   data slots, while exact counters travel as optional NBT integer fields.
