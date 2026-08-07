@@ -42,6 +42,7 @@ public class CraftingTerminalMenu extends StorageTerminalMenu implements IAutoFi
 	private final ResultContainer craftResult;
 	private Slot craftingResultSlot;
 	private final List<ContainerListener> listeners = Lists.newArrayList();
+	private long lastRecipeFillGameTime = Long.MIN_VALUE;
 
 	@Override
 	public void addSlotListener(ContainerListener listener) {
@@ -191,8 +192,8 @@ public class CraftingTerminalMenu extends StorageTerminalMenu implements IAutoFi
 			var id = Identifier.tryParse(s);
 			if (id != null) {
 				var recipe = pinv.player.level().getServer().getRecipeManager().byKey(ResourceKey.create(Registries.RECIPE, id)).orElse(null);
-				if (recipe != null) {
-					new TerminalCraftingFiller((CraftingTerminalBlockEntity) te, pinv.player, sync).placeRecipe(recipe.value());
+				if (recipe != null && recipe.value() instanceof CraftingRecipe craftingRecipe && beginRecipeFill()) {
+					new TerminalCraftingFiller((CraftingTerminalBlockEntity) te, pinv.player).placeRecipe(craftingRecipe);
 				}
 			}
 		});
@@ -216,9 +217,16 @@ public class CraftingTerminalMenu extends StorageTerminalMenu implements IAutoFi
 	public PostPlaceAction handlePlacement(boolean bl, boolean bl2, RecipeHolder<?> recipeHolder,
 			ServerLevel serverLevel, Inventory inventory) {
 		RecipeHolder<CraftingRecipe> recipeholder = (RecipeHolder<CraftingRecipe>)recipeHolder;
-		new TerminalCraftingFiller((CraftingTerminalBlockEntity) te, pinv.player, sync).placeRecipe(recipeholder.value());
+		if (beginRecipeFill())new TerminalCraftingFiller((CraftingTerminalBlockEntity) te, pinv.player).placeRecipe(recipeholder.value());
 
 		return PostPlaceAction.NOTHING;
+	}
+
+	private boolean beginRecipeFill() {
+		long gameTime = pinv.player.level().getGameTime();
+		if (lastRecipeFillGameTime == gameTime)return false;
+		lastRecipeFillGameTime = gameTime;
+		return true;
 	}
 
 	@Override

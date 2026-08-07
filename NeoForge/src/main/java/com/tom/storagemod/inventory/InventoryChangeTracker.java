@@ -45,6 +45,11 @@ public class InventoryChangeTracker implements IInventoryChangeTracker, IMultiTh
 		return lastChange;
 	}
 
+	@Override
+	public void invalidateForImmediateRefresh() {
+		lastUpdate = Long.MIN_VALUE;
+	}
+
 	protected boolean checkFilter(NeoStack stack) {
 		return checkFilter(new StoredItemStack(stack.resource().toStack(), stack.count()));
 	}
@@ -119,7 +124,13 @@ public class InventoryChangeTracker implements IInventoryChangeTracker, IMultiTh
 				if (findEmpty)return new InventorySlot(getSlotHandler(h), this, i);
 				continue;
 			}
-			if (filter.test(is))return new InventorySlot(getSlotHandler(h), this, i);
+			if (filter.test(is)) {
+				NeoStack liveStack = new NeoStack(h, i);
+				if (!liveStack.resource().isEmpty() && liveStack.count() > 0 && checkFilter(liveStack) &&
+						filter.test(new StoredItemStack(liveStack.resource().toStack(), liveStack.count()))) {
+					return new InventorySlot(getSlotHandler(h), this, i);
+				}
+			}
 		}
 		return null;
 	}

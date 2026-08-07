@@ -27,7 +27,6 @@ import net.minecraft.world.level.storage.ValueInput;
 import com.mojang.serialization.Codec;
 
 import com.tom.storagemod.inventory.StoredItemStack;
-import com.tom.storagemod.menu.TerminalCraftingFiller;
 import com.tom.storagemod.network.NetworkHandler;
 import com.tom.storagemod.platform.Platform;
 
@@ -247,7 +246,4 @@ public class TerminalSyncManager {
 		public static final SlotAction[] VALUES = values();
 	}
 
-	public void fillCraftingFiller(TerminalCraftingFiller terminalCraftingFiller) {
-		items.forEach((s, c) -> terminalCraftingFiller.accountStack(c.getActualStack()));
-	}
 }

@@ -89,6 +89,12 @@ public interface IInventoryAccess extends IChangeTrackerAccess, IProxy {
 		public static record TrackedStack(Object source, StoredItemStack stack) {}
 
 		long getChangeTracker(Level level);
+		default long refreshNow(Level level) {
+			invalidateForImmediateRefresh();
+			return getChangeTracker(level);
+		}
+		default void invalidateForImmediateRefresh() {
+		}
 
 		Stream<StoredItemStack> streamWrappedStacks(boolean parallel);
 		default Stream<TrackedStack> streamTrackedStacks(boolean parallel) {
@@ -121,6 +127,16 @@ public interface IInventoryAccess extends IChangeTrackerAccess, IProxy {
 			@Override
 			public long getChangeTracker(Level level) {
 				return delegate.getChangeTracker(level);
+			}
+
+			@Override
+			public long refreshNow(Level level) {
+				return delegate.refreshNow(level);
+			}
+
+			@Override
+			public void invalidateForImmediateRefresh() {
+				delegate.invalidateForImmediateRefresh();
 			}
 
 			public void setDelegate(IInventoryChangeTracker delegate) {

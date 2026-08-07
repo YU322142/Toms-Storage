@@ -26,6 +26,10 @@ de-duplication rules.
   `many/?` sentinel above 32,767 slots.
 - Fabric release builds include the declared JEI plugin classes again while
   keeping JEI an optional, compile-only integration dependency.
+- Crafting-terminal recipe transfer uses vanilla's capacity-aware matching over
+  exact stack variants, including custom ingredients. It retries stale cache
+  misses through the existing bounded tracker scan, blacklists visible but
+  non-extractable variants, and rolls back every partial extraction.
 - Cable scans that stop at an unloaded chunk are marked incomplete and retried
   at most once every 100 ticks. Remote connectors register as they load and
   stale channel memberships are rejected, so staggered chunk loading after a
@@ -43,6 +47,8 @@ The branch has been checked with:
   the first-run EULA check.
 - Fabric client startup with JEI 27.4.0.22 via `-DuseJei=true`, with no broken
   Tom's Storage JEI entrypoint reported.
+- Quantity-aware crafting allocation checks covering repeated ingredients and
+  overlapping alternative sets.
 - Distribution inspection: all declared Tom's Storage JEI plugin classes are
   present, no `mezz/jei` classes are bundled, and the ZIP has no duplicate
   entries.

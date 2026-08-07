@@ -109,6 +109,17 @@ public class StorageTerminalBlockEntity extends PlatformBlockEntity implements M
 		return new StoredItemStack(ex);
 	}
 
+	public List<StoredItemStack> getFreshCraftingStacks() {
+		IInventoryAccess ii = itemCache.getAccess(level, worldPosition);
+		IInventoryChangeTracker tracker = ii.tracker();
+		tracker.refreshNow(level);
+		return tracker.streamWrappedStacks(false).map(StoredItemStack::new).toList();
+	}
+
+	public List<StoredItemStack> getCachedCraftingStacks() {
+		return items.values().stream().map(StoredItemStack::new).toList();
+	}
+
 	public StoredItemStack pushStack(StoredItemStack stack) {
 		if (stack == null)return null;
 		IInventoryAccess ii = itemCache.getAccess(level, worldPosition);

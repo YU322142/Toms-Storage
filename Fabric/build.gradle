@@ -161,6 +161,18 @@ tasks.withType(JavaCompile).configureEach {
 	it.options.release = 21
 }
 
+tasks.register('terminalCraftingPlannerRegression', JavaExec) {
+	group = 'verification'
+	description = 'Runs quantity-aware crafting ingredient allocation regression checks.'
+	dependsOn tasks.named('testClasses')
+	classpath = sourceSets.test.runtimeClasspath
+	mainClass.set('com.tom.storagemod.util.CraftingIngredientPlannerRegression')
+}
+
+tasks.named('check') {
+	dependsOn tasks.named('terminalCraftingPlannerRegression')
+}
+
 java {
 	// Loom will automatically attach sourcesJar to a RemapSourcesJar task and to the "build" task
 	// if it is present.

@@ -267,7 +267,7 @@ public abstract class MultiInventoryAccess implements IInventoryAccess {
 	}
 
 	protected class MultiChangeTracker implements IInventoryChangeTracker {
-		private long lastUpdate, lastChange;
+		private long lastUpdate, lastChange, lastImmediateRefresh = Long.MIN_VALUE;
 		private long[] trackers = new long[0];
 		private ItemList[] items = new ItemList[0];
 		private Object[] sourceKeys = new Object[0];
@@ -356,6 +356,24 @@ public abstract class MultiInventoryAccess implements IInventoryAccess {
 				}
 			}
 			return lastChange;
+		}
+
+		@Override
+		public long refreshNow(Level level) {
+			long gameTime = level.getGameTime();
+			if (lastImmediateRefresh != gameTime) {
+				lastImmediateRefresh = gameTime;
+				connected.forEach(access -> access.tracker().invalidateForImmediateRefresh());
+				lastUpdate = Long.MIN_VALUE;
+			}
+			return getChangeTracker(level);
+		}
+
+		@Override
+		public void invalidateForImmediateRefresh() {
+			lastUpdate = Long.MIN_VALUE;
+			lastImmediateRefresh = Long.MIN_VALUE;
+			connected.forEach(access -> access.tracker().invalidateForImmediateRefresh());
 		}
 
 		@Override

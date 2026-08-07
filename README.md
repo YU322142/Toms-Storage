@@ -9,12 +9,12 @@
 
 [![Minecraft 1.21.11](https://img.shields.io/badge/Minecraft-1.21.11-62b47a)](https://www.minecraft.net/)
 [![Fabric](https://img.shields.io/badge/Loader-Fabric-dbba63)](https://fabricmc.net/)
-[![Release](https://img.shields.io/badge/release-2.9.2--perf5.1-blue)](https://github.com/YU322142/Toms-Storage/releases/tag/fabric-1.21.11-2.9.2-perf5.1)
+[![Release](https://img.shields.io/badge/release-2.9.2--perf5.2-blue)](https://github.com/YU322142/Toms-Storage/releases/tag/fabric-1.21.11-2.9.2-perf5.2)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-**[Download 2.9.2-perf5.1](https://github.com/YU322142/Toms-Storage/releases/tag/fabric-1.21.11-2.9.2-perf5.1)** |
-[direct JAR](https://github.com/YU322142/Toms-Storage/releases/download/fabric-1.21.11-2.9.2-perf5.1/toms_storage_fabric-1.21.11-2.9.2-perf5.1.jar) |
-[SHA-256 file](https://github.com/YU322142/Toms-Storage/releases/download/fabric-1.21.11-2.9.2-perf5.1/toms_storage_fabric-1.21.11-2.9.2-perf5.1.jar.sha256) |
+**[Download 2.9.2-perf5.2](https://github.com/YU322142/Toms-Storage/releases/tag/fabric-1.21.11-2.9.2-perf5.2)** |
+[direct JAR](https://github.com/YU322142/Toms-Storage/releases/download/fabric-1.21.11-2.9.2-perf5.2/toms_storage_fabric-1.21.11-2.9.2-perf5.2.jar) |
+[SHA-256 file](https://github.com/YU322142/Toms-Storage/releases/download/fabric-1.21.11-2.9.2-perf5.2/toms_storage_fabric-1.21.11-2.9.2-perf5.2.jar.sha256) |
 [technical notes](FORK_NOTES.md)
 
 ## What this fork fixes
@@ -31,6 +31,9 @@
   broken and replaced.
 - Restores the Fabric JEI plugin classes for recipe transfer and ghost
   ingredients. JEI remains optional, and REI support is still included.
+- Makes JEI crafting transfer quantity-aware and globally allocates overlapping
+  ingredient alternatives. A stale terminal cache is refreshed only on a
+  failed fast-path attempt, and partial extraction is rolled back safely.
 
 The full implementation details and regression coverage are documented in
 [FORK_NOTES.md](FORK_NOTES.md).
@@ -47,16 +50,15 @@ The full implementation details and regression coverage are documented in
 | Dedicated server | Supported; JEI is not required on the server |
 
 This release is not intended for other Minecraft versions or NeoForge. Use the
-same `perf5.1` JAR on the server and every modded client so the exact terminal
+same `perf5.2` JAR on the server and every modded client so the exact terminal
 capacity synchronization is available everywhere.
 
 ## Installation and upgrade
 
 1. Back up the world before changing server mods.
 2. Stop the server and clients, then remove every older Tom's Storage JAR from
-   each `mods` directory. In particular, replace `perf5`, which omitted the JEI
-   plugin classes.
-3. Install the `perf5.1` JAR and a compatible Fabric API build on the server and
+   each `mods` directory.
+3. Install the `perf5.2` JAR and a compatible Fabric API build on the server and
    every client.
 4. Install JEI or REI on clients only if a recipe viewer is wanted. Neither is
    required for dedicated-server startup.
@@ -66,7 +68,7 @@ capacity synchronization is available everywhere.
 Released JAR SHA-256:
 
 ```text
-DAC43BD9D4EFC476B2FD9F77130782BF5893E06FC154090E117E10DE012D100B
+84D983B63C870B3E46980E490B00773933C347A589D3E6DABE4DC47CB22AE1B3
 ```
 
 ## Verification
@@ -76,6 +78,8 @@ The current release passed:
 - a clean Fabric `remapJar` build;
 - dedicated-server initialization without JEI;
 - client startup with JEI 27.4.0.22 and no broken Tom's Storage JEI entrypoint;
+- quantity-aware recipe allocation regressions for repeated and overlapping
+  ingredients;
 - the 2,068-candidate inventory de-duplication regression harness;
 - distribution inspection confirming JEI and REI integration classes, no
   bundled JEI implementation, no duplicate ZIP entries, and the MIT license.
@@ -120,6 +124,6 @@ The upstream project is copyright (c) 2020 tom5454 and is distributed under the
 is provided without warranty.
 
 Do not report fork-specific problems to the upstream author. When reporting a
-problem to the fork maintainer, include the `perf5.1` version, Fabric Loader and
+problem to the fork maintainer, include the `perf5.2` version, Fabric Loader and
 Fabric API versions, the crash report, and the relevant section of
 `logs/latest.log`.

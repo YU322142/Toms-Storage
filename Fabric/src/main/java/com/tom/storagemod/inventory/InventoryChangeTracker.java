@@ -55,6 +55,11 @@ public class InventoryChangeTracker implements IInventoryChangeTracker, IChangeN
 		return lastChange;
 	}
 
+	@Override
+	public void invalidateForImmediateRefresh() {
+		lastUpdate = Long.MIN_VALUE;
+	}
+
 	protected boolean checkFilter(StorageView<ItemVariant> stack) {
 		return checkFilter(stack.getResource(), stack.getAmount());
 	}
@@ -189,6 +194,9 @@ public class InventoryChangeTracker implements IInventoryChangeTracker, IChangeN
 				for (var slot : h) {
 					if (slot.getUnderlyingView() != uv && !slot.getUnderlyingView().equals(uv))continue;
 					if (slot.isResourceBlank() || getCount(slot) < 1)break;
+					ItemVariant liveVariant = slot.getResource();
+					StoredItemStack liveStack = new StoredItemStack(liveVariant.toStack(), slot.getAmount(), liveVariant.hashCode());
+					if (!checkFilter(slot) || !filter.test(liveStack))break;
 					return new InventorySlot(getSlotHandler(h), getSlotHandler(slot), this, seen);
 				}
 			}
