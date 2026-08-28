@@ -42,6 +42,7 @@ public class CraftingTerminalBlock extends AbstractStorageTerminalBlock {
 		if (!state.is(state2.getBlock())) {
 			BlockEntity blockentity = world.getBlockEntity(pos);
 			if (blockentity instanceof CraftingTerminalBlockEntity te) {
+				te.dropActiveCraftingContents();
 				Containers.dropContents(world, pos, te.getCraftingInv());
 				world.updateNeighbourForOutputSignal(pos, this);
 			}

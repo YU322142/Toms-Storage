@@ -9,9 +9,9 @@ modLoader="javafml" #mandatory
 loaderVersion="[1,)" #mandatory This is typically bumped every Minecraft version by Forge. See our download page for lists of versions.
 # The license for you mod. This is mandatory metadata and allows for easier comprehension of your redistributive properties.
 # Review your options at https://choosealicense.com/. All rights reserved is the default copyright stance, and is thus the default here.
-license="MIT License https://github.com/tom5454/Toms-Storage/blob/master/LICENSE"
+license="MIT"
 # A URL to refer people to when problems occur with this mod
-issueTrackerURL="https://github.com/tom5454/Toms-Storage/issues" #optional
+issueTrackerURL="https://github.com/YU322142/Toms-Storage/issues" #optional
 # A list of mods - how many allowed here is determined by the individual mod loader
 [[mods]] #mandatory
 # The modid of the mod
@@ -19,20 +19,22 @@ modId="toms_storage" #mandatory
 # The version number of the mod
 version="${file.jarVersion}" #mandatory
  # A display name for the mod
-displayName="Tom's Simple Storage Mod" #mandatory
+displayName="Tom's Simple Storage Mod - Unofficial Stability Fork" #mandatory
 # A URL to query for updates for this mod. See the JSON update specification <here>
-updateJSONURL="https://raw.githubusercontent.com/tom5454/Toms-Storage/master/version-check-nf.json" #optional
 # A URL for the "homepage" for this mod, displayed in the mod UI
-displayURL="https://www.curseforge.com/minecraft/mc-mods/toms-storage" #optional
+displayURL="https://github.com/YU322142/Toms-Storage" #optional
 # A file name (in the root of the mod JAR) containing a logo for display
 logoFile="icon.png" #optional
 # A text field displayed in the mod UI
-credits="tom5454" #optional
+credits="Original mod by tom5454" #optional
 # A text field displayed in the mod UI
-authors="tom5454" #optional
+authors="tom5454; YU322142 (fork maintainer)" #optional
 # The description text for the mod (multi line!) (#mandatory)
 description='''
-Simple vanilla style storage mod.
+Unofficial Minecraft 1.21.1 NeoForge stability fork. Preserves the complete
+Tom's Simple Storage feature set while fixing large storage networks, Create
+Item Vault de-duplication, restart recovery, exact terminal capacity, and
+quantity-aware recipe transfer.
 '''
 # A dependency - use the . to indicate dependency for a specific modid. Dependencies are optional.
 [[dependencies.toms_storage]] #optional
@@ -41,7 +43,7 @@ Simple vanilla style storage mod.
     # Does this dependency have to exist - if not, ordering below must be specified
     type="required"
     # The version range of the dependency
-    versionRange="[21.0.0-beta,)" #mandatory
+    versionRange="${neo_version_range}" #mandatory
     # An ordering relationship for the dependency - BEFORE or AFTER required if the relationship is not mandatory
     ordering="NONE"
     # Side this dependency is applied on - BOTH, CLIENT or SERVER
@@ -50,7 +52,7 @@ Simple vanilla style storage mod.
 [[dependencies.toms_storage]]
     modId="minecraft"
     type="required"
-    versionRange="[1.21.0,1.21.2)"
+    versionRange="${minecraft_version_range}"
     ordering="NONE"
     side="BOTH"
 [[dependencies.toms_storage]]
@@ -64,4 +66,10 @@ Simple vanilla style storage mod.
     type="optional"
     versionRange="[1.5.7,)"
     ordering="NONE"
+    side="BOTH"
+[[dependencies.toms_storage]]
+    modId="create"
+    type="optional"
+    versionRange="[6.0.10,7.0.0)"
+    ordering="AFTER"
     side="BOTH"

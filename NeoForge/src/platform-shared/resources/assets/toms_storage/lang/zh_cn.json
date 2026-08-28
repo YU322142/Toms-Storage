@@ -86,6 +86,7 @@
 	"tooltip.toms_storage.inv_link.private": "私人频道",
 	"tooltip.toms_storage.inv_link.public": "公共频道",
 	"tooltip.toms_storage.items_missing": "某些物品未能放入合成方格中",
+	"tooltip.toms_storage.recipe_search_timeout": "存储网络配方搜索超时，请重试或缩小连接的存储网络",
 	"tooltip.toms_storage.item_filter": "允许按物品组成分类多个物品",
 	"tooltip.toms_storage.poly_item_filter": "只允许放入该容器中已有的物品",
 	"tooltip.toms_storage.tag_item_filter": "使用标签筛选",

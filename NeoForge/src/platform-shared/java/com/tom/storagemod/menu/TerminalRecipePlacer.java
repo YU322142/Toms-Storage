@@ -7,16 +7,15 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.CraftingRecipe;
 
-import com.tom.storagemod.block.entity.CraftingTerminalBlockEntity;
 import com.tom.storagemod.inventory.StoredItemStack;
 
 class TerminalRecipePlacer extends ServerPlaceRecipe<CraftingInput, CraftingRecipe> {
-	private CraftingTerminalBlockEntity te;
+	private CraftingTerminalMenu menu;
 	private Player player;
 
-	public TerminalRecipePlacer(CraftingTerminalMenu p_135431_, CraftingTerminalBlockEntity te, Player player) {
+	public TerminalRecipePlacer(CraftingTerminalMenu p_135431_, Player player) {
 		super(p_135431_);
-		this.te = te;
+		this.menu = p_135431_;
 		this.player = player;
 	}
 
@@ -39,8 +38,8 @@ class TerminalRecipePlacer extends ServerPlaceRecipe<CraftingInput, CraftingReci
 				slotToFill.getItem().grow(k);
 			}
 			return count - k;
-		} else if(this.te != null) {
-			StoredItemStack st = this.te.pullStack(new StoredItemStack(ingredientIn), 1);
+		} else if(this.menu != null) {
+			StoredItemStack st = this.menu.pullStack(new StoredItemStack(ingredientIn), 1);
 			if(st != null) {
 				if (slotToFill.getItem().isEmpty()) {
 					slotToFill.set(st.getActualStack());
@@ -55,7 +54,6 @@ class TerminalRecipePlacer extends ServerPlaceRecipe<CraftingInput, CraftingReci
 
 	@Override
 	protected void clearGrid() {
-		this.te.clear(player);
-		this.menu.clearCraftingContent();
+		this.menu.clearCraftingForPlayer(player);
 	}
 }

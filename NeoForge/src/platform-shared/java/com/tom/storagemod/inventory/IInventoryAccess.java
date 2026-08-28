@@ -19,6 +19,7 @@ public interface IInventoryAccess extends IChangeTrackerAccess, IProxy {
 		long ex = 0;
 		while (ex < max && (slot = tr.findSlotAfter(slot, ip, false, false)) != null) {
 			ItemStack e = slot.extract((int) (max - ex));
+			if (e.isEmpty())continue;
 			if (ext == null)ext = e;
 			else ext.grow(e.getCount());
 			ex += e.getCount();
@@ -46,6 +47,27 @@ public interface IInventoryAccess extends IChangeTrackerAccess, IProxy {
 	@Override
 	IInventoryAccess getRootHandler(Set<IProxy> dejaVu);
 
+	default Object getTrackingKey() {
+		return this;
+	}
+
+	/**
+	 * Cheap topology token. It may include a dynamic proxy root while
+	 * getTrackingKey remains the logical de-duplication key.
+	 */
+	default Object getTopologyKey() {
+		return getTrackingKey();
+	}
+
+	/**
+	 * Second-stage de-duplication key after proxy resolution. Implementations may
+	 * return a canonical physical key when several access objects expose the same
+	 * inventory; the default preserves the original root-based algorithm.
+	 */
+	default Object getRootDeduplicationKey(IInventoryAccess root) {
+		return root;
+	}
+
 	@SuppressWarnings("unchecked")
 	default <T> T getPlatformHandler() {
 		T t = (T) get();
@@ -65,9 +87,20 @@ public interface IInventoryAccess extends IChangeTrackerAccess, IProxy {
 	}
 
 	public static interface IInventoryChangeTracker {
+		public static record TrackedStack(Object source, StoredItemStack stack) {}
+
 		long getChangeTracker(Level level);
+		default long refreshNow(Level level) {
+			invalidateForImmediateRefresh();
+			return getChangeTracker(level);
+		}
+		default void invalidateForImmediateRefresh() {
+		}
 
 		Stream<StoredItemStack> streamWrappedStacks(boolean parallel);
+		default Stream<TrackedStack> streamTrackedStacks(boolean parallel) {
+			return streamWrappedStacks(parallel).map(s -> new TrackedStack(null, s));
+		}
 		long countItems(StoredItemStack filter);
 		InventorySlot findSlot(ItemPredicate filter, boolean findEmpty);
 		InventorySlot findSlotAfter(InventorySlot slot, ItemPredicate filter, boolean findEmpty, boolean loop);
@@ -83,6 +116,11 @@ public interface IInventoryAccess extends IChangeTrackerAccess, IProxy {
 			}
 
 			@Override
+			public Stream<TrackedStack> streamTrackedStacks(boolean parallel) {
+				return delegate.streamTrackedStacks(parallel);
+			}
+
+			@Override
 			public long countItems(StoredItemStack filter) {
 				return delegate.countItems(filter);
 			}
@@ -90,6 +128,16 @@ public interface IInventoryAccess extends IChangeTrackerAccess, IProxy {
 			@Override
 			public long getChangeTracker(Level level) {
 				return delegate.getChangeTracker(level);
+			}
+
+			@Override
+			public long refreshNow(Level level) {
+				return delegate.refreshNow(level);
+			}
+
+			@Override
+			public void invalidateForImmediateRefresh() {
+				delegate.invalidateForImmediateRefresh();
 			}
 
 			public void setDelegate(IInventoryChangeTracker delegate) {

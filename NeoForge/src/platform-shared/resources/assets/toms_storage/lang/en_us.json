@@ -86,6 +86,7 @@
 	"tooltip.toms_storage.inv_link.private": "Private Channel",
 	"tooltip.toms_storage.inv_link.public": "Public Channel",
 	"tooltip.toms_storage.items_missing": "Some items may not be inserted into the crafting grid",
+	"tooltip.toms_storage.recipe_search_timeout": "Storage network recipe search timed out; try again or reduce the connected network",
 	"tooltip.toms_storage.item_filter": "Allow filtering multiple items with components",
 	"tooltip.toms_storage.poly_item_filter": "Only allow inserting items that already exists in this inventory",
 	"tooltip.toms_storage.tag_item_filter": "Filter using tags",

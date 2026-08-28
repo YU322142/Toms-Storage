@@ -13,12 +13,16 @@ import com.tom.storagemod.util.Priority.IPriority;
 public class PlatformFilteredInventoryAccess implements IInventoryAccess, IPriority, IItemHandler {
 	private final IInventoryAccess acc;
 	private final IFilter filter;
-	private final InventoryChangeTracker tracker;
+	private InventoryChangeTracker tracker;
+	private long filterRevision = Long.MIN_VALUE;
 
 	public PlatformFilteredInventoryAccess(IInventoryAccess acc, IFilter filter) {
 		this.acc = acc;
 		this.filter = filter;
-		this.tracker = new InventoryChangeTracker(acc.getPlatformHandler()) {
+	}
+
+	private InventoryChangeTracker createTracker() {
+		return new InventoryChangeTracker(acc.getPlatformHandler()) {
 
 			@Override
 			protected boolean checkFilter(StoredItemStack stack) {
@@ -51,6 +55,16 @@ public class PlatformFilteredInventoryAccess implements IInventoryAccess, IPrior
 
 	@Override
 	public IInventoryChangeTracker tracker() {
+		if (tracker == null) {
+			tracker = createTracker();
+		} else {
+			tracker.refresh(acc.getPlatformHandler());
+		}
+		long revision = filter.getRevision();
+		if (filterRevision != revision) {
+			filterRevision = revision;
+			tracker.invalidate();
+		}
 		return tracker;
 	}
 
@@ -154,4 +168,21 @@ public class PlatformFilteredInventoryAccess implements IInventoryAccess, IPrior
 	public IInventoryAccess getActualInventory() {
 		return acc;
 	}
+
+	@Override
+	public Object getTrackingKey() {
+		return new FilteredTrackingKey(acc.getTrackingKey(), filter.getRouteKey());
+	}
+
+	@Override
+	public Object getTopologyKey() {
+		return new FilteredTrackingKey(acc.getTopologyKey(), filter.getRouteKey());
+	}
+
+	@Override
+	public Object getRootDeduplicationKey(IInventoryAccess root) {
+		return acc.getRootDeduplicationKey(root);
+	}
+
+	private static record FilteredTrackingKey(Object access, Object filterRoute) {}
 }

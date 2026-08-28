@@ -1,7 +1,12 @@
 package com.tom.storagemod.block.entity;
 
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.Iterator;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.WeakHashMap;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -10,7 +15,6 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.Mth;
 import net.minecraft.world.Containers;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.player.Inventory;
@@ -24,6 +28,7 @@ import net.minecraft.world.phys.AABB;
 
 import com.tom.storagemod.Config;
 import com.tom.storagemod.Content;
+import com.tom.storagemod.StorageMod;
 import com.tom.storagemod.block.AbstractStorageTerminalBlock;
 import com.tom.storagemod.block.AbstractStorageTerminalBlock.TerminalPos;
 import com.tom.storagemod.inventory.IInventoryAccess;
@@ -39,6 +44,7 @@ import com.tom.storagemod.util.TickerUtil.TickableServer;
 import com.tom.storagemod.util.Util;
 
 public class StorageTerminalBlockEntity extends PlatformBlockEntity implements MenuProvider, TickableServer {
+	private static final Set<StorageTerminalBlockEntity> LOADED_TERMINALS = Collections.newSetFromMap(new WeakHashMap<>());
 	private NetworkInventory itemCache = new NetworkInventory();
 	private Map<StoredItemStack, StoredItemStack> items = new HashMap<>();
 	private int sort;
@@ -49,6 +55,7 @@ public class StorageTerminalBlockEntity extends PlatformBlockEntity implements M
 	private int changeCount;
 	private int beaconLevel;
 	private long changeTracker;
+	private long lastRecalculateGameTime = Long.MIN_VALUE;
 	private int slotCount, freeCount;
 
 	public StorageTerminalBlockEntity(BlockPos pos, BlockState state) {
@@ -63,6 +70,7 @@ public class StorageTerminalBlockEntity extends PlatformBlockEntity implements M
 	public void onLoad() {
 		super.onLoad();
 		if (!level.isClientSide) {
+			LOADED_TERMINALS.add(this);
 			BlockState st = level.getBlockState(worldPosition);
 			Direction d = st.getValue(AbstractStorageTerminalBlock.FACING);
 			TerminalPos p = st.getValue(AbstractStorageTerminalBlock.TERMINAL_POS);
@@ -70,6 +78,12 @@ public class StorageTerminalBlockEntity extends PlatformBlockEntity implements M
 			if(p == TerminalPos.DOWN)d = Direction.DOWN;
 			itemCache.onLoad(level, worldPosition.relative(d), d.getOpposite(), this);
 		}
+	}
+
+	@Override
+	public void setRemoved() {
+		LOADED_TERMINALS.remove(this);
+		super.setRemoved();
 	}
 
 	@Override
@@ -93,6 +107,17 @@ public class StorageTerminalBlockEntity extends PlatformBlockEntity implements M
 		ItemStack ex = ii.pullMatchingStack(stack.getStack(), max);
 		if (ex.isEmpty())return null;
 		return new StoredItemStack(ex);
+	}
+
+	public Iterable<StoredItemStack> getFreshCraftingStacks() {
+		IInventoryAccess ii = itemCache.getAccess(level, worldPosition);
+		IInventoryChangeTracker tracker = ii.tracker();
+		tracker.refreshNow(level);
+		return () -> tracker.streamWrappedStacks(false).iterator();
+	}
+
+	public Iterable<StoredItemStack> getCachedCraftingStacks() {
+		return items.values();
 	}
 
 	public StoredItemStack pushStack(StoredItemStack stack) {
@@ -123,23 +148,7 @@ public class StorageTerminalBlockEntity extends PlatformBlockEntity implements M
 	@Override
 	public void updateServer() {
 		if(updateItems) {
-			IInventoryAccess ii = itemCache.getAccess(level, worldPosition);
-			IInventoryChangeTracker tr = ii.tracker();
-			long ct = tr.getChangeTracker(level);
-			if (changeTracker != ct) {
-				changeTracker = ct;
-
-				if (Config.get().runMultithreaded) {
-					items = tr.streamWrappedStacks(true).collect(Collectors.groupingByConcurrent(Function.identity(), Util.reducingWithCopy(null, StoredItemStack::merge, StoredItemStack::new)));
-				} else {
-					items = new HashMap<>();
-					tr.streamWrappedStacks(false).forEach(s -> items.merge(s, s, StoredItemStack::merge));
-					items.replaceAll((k, v) -> new StoredItemStack(v));
-				}
-				slotCount = Mth.clamp(ii.getSlotCount(), 0, Short.MAX_VALUE);
-				freeCount = Mth.clamp(ii.getFreeSlotCount(), 0, Short.MAX_VALUE);
-				changeCount++;
-			}
+			recalculateItems(false);
 			updateItems = false;
 		}
 		if(level.getGameTime() % 40 == Math.abs(worldPosition.hashCode()) % 40) {
@@ -153,6 +162,78 @@ public class StorageTerminalBlockEntity extends PlatformBlockEntity implements M
 				return -1;
 			}).max().orElse(-1);
 		}
+	}
+
+	private boolean recalculateItems(boolean force) {
+		long start = System.nanoTime();
+		long gameTime = level.getGameTime();
+		int cooldown = Config.get().terminalRecalcCooldownTicks;
+		if (!force && cooldown > 0 && lastRecalculateGameTime != Long.MIN_VALUE && gameTime - lastRecalculateGameTime < cooldown) {
+			if (Config.get().terminalScanDebug) {
+				int logInterval = Math.max(20, cooldown);
+				if (Math.floorMod(gameTime, logInterval) == Math.floorMod(worldPosition.hashCode(), logInterval)) {
+					StorageMod.LOGGER.info("Tom's Storage terminal recalc throttled: pos={}, cooldownTicks={}, nextInTicks={}", worldPosition, cooldown, cooldown - (gameTime - lastRecalculateGameTime));
+				}
+			}
+			return false;
+		}
+		lastRecalculateGameTime = gameTime;
+		IInventoryAccess ii = itemCache.getAccess(level, worldPosition);
+		IInventoryChangeTracker tr = ii.tracker();
+		long ct = tr.getChangeTracker(level);
+		if (force || changeTracker != ct) {
+			changeTracker = ct;
+
+			List<StoredItemStack> rawItems = tr.streamWrappedStacks(Config.get().runMultithreaded).toList();
+			long rawEntries = rawItems.size();
+			if (Config.get().runMultithreaded) {
+				items = rawItems.parallelStream().collect(Collectors.groupingByConcurrent(Function.identity(), Util.reducingWithCopy(null, StoredItemStack::merge, StoredItemStack::new)));
+			} else {
+				items = new HashMap<>();
+				rawItems.forEach(s -> {
+					items.merge(s, s, StoredItemStack::merge);
+				});
+				items.replaceAll((k, v) -> new StoredItemStack(v));
+			}
+			slotCount = Math.max(0, ii.getSlotCount());
+			freeCount = Math.max(0, ii.getFreeSlotCount());
+			changeCount++;
+			long elapsedMs = (System.nanoTime() - start) / 1_000_000L;
+			if (Config.get().terminalScanDebug || elapsedMs > 250L) {
+				StorageMod.LOGGER.info("Tom's Storage terminal recalc: pos={}, force={}, rawEntries={}, mergedEntries={}, slots={}, freeSlots={}, elapsed={}ms", worldPosition, force, rawEntries, items.size(), slotCount, freeCount, elapsedMs);
+			}
+			return true;
+		}
+		if (Config.get().terminalScanDebug) {
+			long elapsedMs = (System.nanoTime() - start) / 1_000_000L;
+			StorageMod.LOGGER.info("Tom's Storage terminal recalc skipped: pos={}, force={}, unchanged=true, elapsed={}ms", worldPosition, force, elapsedMs);
+		}
+		return false;
+	}
+
+	public boolean forceRecalculateStorage() {
+		if (level == null || level.isClientSide)return false;
+		itemCache.markDirty();
+		updateItems = true;
+		return recalculateItems(true);
+	}
+
+	public static int forceRecalculateLoadedTerminals() {
+		int count = 0;
+		Iterator<StorageTerminalBlockEntity> itr = LOADED_TERMINALS.iterator();
+		while (itr.hasNext()) {
+			StorageTerminalBlockEntity terminal = itr.next();
+			if (terminal == null || terminal.isRemoved() || terminal.level == null || terminal.level.isClientSide) {
+				itr.remove();
+				continue;
+			}
+			if (terminal.forceRecalculateStorage())count++;
+		}
+		return count;
+	}
+
+	public static void clearLoadedTerminals() {
+		LOADED_TERMINALS.clear();
 	}
 
 	public boolean canInteractWith(Player player, boolean menuCheck) {

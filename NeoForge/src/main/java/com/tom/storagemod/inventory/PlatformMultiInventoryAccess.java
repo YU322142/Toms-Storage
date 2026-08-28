@@ -8,6 +8,7 @@ import net.neoforged.neoforge.items.wrapper.EmptyItemHandler;
 
 public class PlatformMultiInventoryAccess extends MultiInventoryAccess implements IItemHandler {
 	private int[] offsets = new int[0];
+	private int[] inventoryIndexes = new int[0];
 	private int invSize, offsetsSize;
 	private boolean calling;
 
@@ -103,31 +104,40 @@ public class PlatformMultiInventoryAccess extends MultiInventoryAccess implement
 	public void clear() {
 		super.clear();
 		invSize = 0;
+		offsetsSize = 0;
 	}
 
 	@Override
 	public void refresh() {
-		if(offsets.length != connected.size())offsets = new int[connected.size()];
+		if(offsets.length != connected.size()) {
+			offsets = new int[connected.size()];
+			inventoryIndexes = new int[connected.size()];
+		}
 		invSize = 0;
-		int hOff = 0;
-		for (int i = 0; i < offsets.length; i++) {
-			IItemHandler ih = getHandler(i, 0);
+		offsetsSize = 0;
+		for (int i = 0; i < connected.size(); i++) {
+			IItemHandler ih = getConnectedHandler(i);
 			int s = ih.getSlots();
-			if (s == 0) {
-				hOff++;
-			} else {
-				offsets[i - hOff] = invSize;
+			if (s > 0) {
+				offsets[offsetsSize] = invSize;
+				inventoryIndexes[offsetsSize] = i;
 				invSize += s;
+				offsetsSize++;
 			}
 		}
-		offsetsSize = offsets.length - hOff;
 	}
 
 	private IItemHandler getHandler(int i, int invSlot) {
-		IItemHandler h = connected.get(i).getPlatformHandler();
+		if (i < 0 || i >= offsetsSize)return EmptyItemHandler.INSTANCE;
+		IItemHandler h = getConnectedHandler(inventoryIndexes[i]);
 		if (h == null)return EmptyItemHandler.INSTANCE;
 		if (invSlot < h.getSlots())
 			return h;
 		return EmptyItemHandler.INSTANCE;
+	}
+
+	private IItemHandler getConnectedHandler(int i) {
+		IItemHandler h = connected.get(i).getPlatformHandler();
+		return h != null ? h : EmptyItemHandler.INSTANCE;
 	}
 }

@@ -28,15 +28,20 @@ repositories {
 	maven { url "https://maven.shedaniel.me/" }
     maven { url "https://maven.architectury.dev/" }
     maven { url "https://maven.terraformersmc.com/releases/"}
+    maven {
+        name = "Create"
+        url = "https://maven.createmod.net"
+    }
 }
 
 base {
-    archivesName = 'toms_storage-1.21'
+    archivesName = 'toms_storage-neoforge-1.21.1'
 }
 
 // Mojang ships Java 17 to end users in 1.18+, so your mod should target Java 17.
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 def useLib = System.getProperty("useLib")
+def useCreate = System.getProperty("useCreate") != null
 
 minecraft.accessTransformers.file rootProject.file('src/main/resources/META-INF/accesstransformer.cfg')
 //minecraft.accessTransformers.entry public net.minecraft.client.Minecraft textureManager # textureManager
@@ -158,6 +163,14 @@ dependencies {
     compileOnly "top.theillusivec4.curios:curios-neoforge:9.4.0+1.21.1:api"
     
     implementation files("libs/sophisticated_dummy.jar")
+
+    if (useCreate) {
+        runtimeOnly("com.simibubi.create:create-1.21.1:6.0.10-281") {
+            // The published POM also exposes Create's optional development
+            // integrations. Required libraries are nested in the Create JAR.
+            transitive = false
+        }
+    }
 }
 
 // This block of code expands all declared replace properties in the specified resource targets.
@@ -184,6 +197,12 @@ java {
     withSourcesJar()
 }
 
+tasks.named('jar', Jar) {
+    from(rootProject.file('../LICENSE')) {
+        rename { 'LICENSE-Toms-Storage' }
+    }
+}
+
 // Example configuration to allow publishing using the maven-publish plugin
 publishing {
     publications {
@@ -205,4 +224,24 @@ publishing {
 
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8' // Use the UTF-8 charset for Java compilation
+}
+
+def craftingPlannerRegression = tasks.register('craftingPlannerRegression', JavaExec) {
+    group = 'verification'
+    description = 'Runs quantity-aware crafting ingredient allocation regressions.'
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.tom.storagemod.util.CraftingIngredientPlannerRegression'
+}
+
+def inventoryDeduplicatorRegression = tasks.register('inventoryDeduplicatorRegression', JavaExec) {
+    group = 'verification'
+    description = 'Runs storage network de-duplication regressions.'
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.tom.storagemod.inventory.InventoryDeduplicatorRegression'
+}
+
+tasks.named('check') {
+    dependsOn craftingPlannerRegression, inventoryDeduplicatorRegression
 }

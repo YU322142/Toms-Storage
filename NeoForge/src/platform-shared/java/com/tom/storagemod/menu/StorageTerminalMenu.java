@@ -3,6 +3,7 @@ package com.tom.storagemod.menu;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
@@ -49,6 +50,8 @@ public class StorageTerminalMenu extends RecipeBookMenu<CraftingInput, CraftingR
 	public Runnable onPacket;
 	public int sorting, modes, searchType = -1, beaconLvl, changeCount;
 	public int slotCount, freeCount;
+	private int lastSlotCount = -1, lastFreeCount = -1;
+	private boolean exactSlotCounts;
 	public String search;
 	public boolean noSort;
 	public boolean itemsLoaded = false;
@@ -64,13 +67,22 @@ public class StorageTerminalMenu extends RecipeBookMenu<CraftingInput, CraftingR
 		this.te = te;
 		this.pinv = inv;
 		this.sync = new TerminalSyncManager(inv.player.registryAccess());
+		// Terminal view state is per menu/player. Keep the block entity values only
+		// as legacy defaults; never write a viewer's state back to the shared node.
+		this.sorting = te != null ? te.getSorting() : 0;
+		this.modes = te != null ? te.getModes() : 0;
+		this.searchType = te != null ? te.getSearchType() : 0;
 		addStorageSlots();
-		addDataSlot(DataSlots.create(v -> sorting = v, () -> te != null ? te.getSorting() : 0).onUpdate(this::updateGui));
-		addDataSlot(DataSlots.create(v -> modes = v, () -> te != null ? te.getModes() : 0).onUpdate(this::updateGui));
-		addDataSlot(DataSlots.create(v -> searchType = v, () -> te != null ? te.getSearchType() : 0).onUpdate(this::updateGui));
+		addDataSlot(DataSlots.create(v -> sorting = v, () -> sorting).onUpdate(this::updateGui));
+		addDataSlot(DataSlots.create(v -> modes = v, () -> modes).onUpdate(this::updateGui));
+		addDataSlot(DataSlots.create(v -> searchType = v, () -> searchType).onUpdate(this::updateGui));
 		addDataSlot(DataSlots.create(v -> beaconLvl = v, () -> te != null ? te.getBeaconLevel() : -1));
-		addDataSlot(DataSlots.create(v -> slotCount = v, () -> te != null ? te.getSlotCount() : -1));
-		addDataSlot(DataSlots.create(v -> freeCount = v, () -> te != null ? te.getFreeCount() : -1));
+		addDataSlot(DataSlots.create(v -> {
+			if (!exactSlotCounts)slotCount = v;
+		}, () -> te != null ? Math.min(te.getSlotCount(), Short.MAX_VALUE) : -1));
+		addDataSlot(DataSlots.create(v -> {
+			if (!exactSlotCounts)freeCount = v;
+		}, () -> te != null ? Math.min(te.getFreeCount(), Short.MAX_VALUE) : -1));
 	}
 
 	private void updateGui() {
@@ -223,10 +235,24 @@ public class StorageTerminalMenu extends RecipeBookMenu<CraftingInput, CraftingR
 	public void broadcastChanges() {
 		if(te == null)return;
 		Map<StoredItemStack, StoredItemStack> itemsCount = te.getStacks();
-		sync.update(te.getChangeCount(), itemsCount, (ServerPlayer) pinv.player, !te.getLastSearch().equals(search) ? tag -> {
-			search = te.getLastSearch();
-			tag.putString("s", search);
-		} : null);
+		// Search text is local to this menu. Reading the BE's old lastSearch field
+		// would broadcast one player's text to every viewer.
+		String nextSearch = search == null ? "" : search;
+		int nextSlotCount = te.getSlotCount();
+		int nextFreeCount = te.getFreeCount();
+		boolean searchChanged = !nextSearch.equals(search);
+		boolean countsChanged = nextSlotCount != lastSlotCount || nextFreeCount != lastFreeCount;
+		Consumer<CompoundTag> extraSync = searchChanged || countsChanged ? tag -> {
+			if (searchChanged)tag.putString("s", nextSearch);
+			if (countsChanged) {
+				tag.putInt("tsc", nextSlotCount);
+				tag.putInt("tfc", nextFreeCount);
+			}
+		} : null;
+		sync.update(te.getChangeCount(), itemsCount, (ServerPlayer) pinv.player, extraSync);
+		search = nextSearch;
+		lastSlotCount = nextSlotCount;
+		lastFreeCount = nextFreeCount;
 		super.broadcastChanges();
 	}
 
@@ -243,7 +269,19 @@ public class StorageTerminalMenu extends RecipeBookMenu<CraftingInput, CraftingR
 		}
 		if(message.contains("s"))
 			search = message.getString("s");
+		if(message.contains("tsc")) {
+			slotCount = Math.max(0, message.getInt("tsc"));
+			exactSlotCounts = true;
+		}
+		if(message.contains("tfc")) {
+			freeCount = Math.max(0, message.getInt("tfc"));
+			exactSlotCounts = true;
+		}
 		if(onPacket != null)onPacket.run();
+	}
+
+	public boolean hasExactSlotCounts() {
+		return exactSlotCounts;
 	}
 
 	@Override
@@ -306,14 +344,14 @@ public class StorageTerminalMenu extends RecipeBookMenu<CraftingInput, CraftingR
 	public void receive(CompoundTag message) {
 		if(pinv.player.isSpectator())return;
 		if(message.contains("s")) {
-			te.setLastSearch(message.getString("s"));
+			search = message.getString("s");
 		}
 		sync.receiveInteract(message, this);
 		if(message.contains("c")) {
 			CompoundTag d = message.getCompound("c");
-			te.setSorting(d.getInt("s"));
-			te.setSearchType(d.getInt("st"));
-			te.setModes(d.getInt("m"));
+			sorting = d.getInt("s");
+			searchType = d.getInt("st");
+			modes = d.getInt("m");
 		}
 	}
 

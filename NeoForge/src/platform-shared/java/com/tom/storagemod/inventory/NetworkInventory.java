@@ -47,7 +47,7 @@ public class NetworkInventory {
 			}
 			return block;
 		}
-		if (level.getGameTime() - lastUpdate > 10) {
+		if (lastUpdate == Long.MIN_VALUE || level.getGameTime() - lastUpdate > 10) {
 			scanNetwork(level, worldPosition);
 			lastUpdate = level.getGameTime();
 		}
@@ -64,5 +64,10 @@ public class NetworkInventory {
 
 	public boolean isValid() {
 		return block.exists() || networkAccess != null;
+	}
+
+	public void markDirty() {
+		networkAccess = null;
+		lastUpdate = Long.MIN_VALUE;
 	}
 }

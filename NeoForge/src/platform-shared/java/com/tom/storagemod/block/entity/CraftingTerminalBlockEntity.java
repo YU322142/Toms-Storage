@@ -39,6 +39,7 @@ public class CraftingTerminalBlockEntity extends StorageTerminalBlockEntity {
 	});
 	private ResultContainer craftResult = new ResultContainer();
 	private HashSet<CraftingTerminalMenu> craftingListeners = new HashSet<>();
+	private final HashSet<CraftingTerminalMenu> activeMenus = new HashSet<>();
 	private boolean refillingGrid;
 	private int craftingCooldown;
 	private WeakReference<Player> polymorphPlayer;
@@ -49,7 +50,25 @@ public class CraftingTerminalBlockEntity extends StorageTerminalBlockEntity {
 
 	@Override
 	public AbstractContainerMenu createMenu(int id, Inventory plInv, Player arg2) {
-		return new CraftingTerminalMenu(id, plInv, this);
+		CraftingTerminalMenu menu = new CraftingTerminalMenu(id, plInv, this);
+		// Preserve a grid left in worlds saved by older versions, then stop
+		// using the block entity as the live owner of a player's crafting UI.
+		if (!craftMatrix.isEmpty()) {
+			menu.importLegacyCrafting(craftMatrix);
+			craftMatrix.clearContent();
+			setChanged();
+		}
+		if (level != null && !level.isClientSide)activeMenus.add(menu);
+		return menu;
+	}
+
+	public void unregisterMenu(CraftingTerminalMenu menu) {
+		activeMenus.remove(menu);
+	}
+
+	public void dropActiveCraftingContents() {
+		for (CraftingTerminalMenu menu : activeMenus)menu.dropCraftingForRemoval();
+		activeMenus.clear();
 	}
 
 	@Override

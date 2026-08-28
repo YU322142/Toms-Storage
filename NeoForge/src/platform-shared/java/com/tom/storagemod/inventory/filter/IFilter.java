@@ -11,6 +11,19 @@ public interface IFilter {
 	boolean isKeepLast();
 	Priority getPriority();
 
+	/**
+	 * Stable identity for an equivalent filter route. Most filters are persistent
+	 * block attachments, so their object identity is already the correct key.
+	 */
+	default Object getRouteKey() {
+		return this;
+	}
+
+	/** Monotonic revision for predicate/counting changes observed by trackers. */
+	default long getRevision() {
+		return 0L;
+	}
+
 	public static class MultiFilter implements IFilter, ItemPredicate {
 		private List<IFilter> filters = new ArrayList<>();
 
@@ -69,6 +82,20 @@ public interface IFilter {
 				f.getItemPred().updateState();
 			}
 		}
+
+		@Override
+		public Object getRouteKey() {
+			return new MultiFilterRouteKey(filters.stream().map(IFilter::getRouteKey).toList());
+		}
+
+		@Override
+		public long getRevision() {
+			long revision = 0L;
+			for (IFilter filter : filters)revision += filter.getRevision();
+			return revision;
+		}
+
+		private static record MultiFilterRouteKey(List<Object> filters) {}
 
 		@Override
 		public String toString() {

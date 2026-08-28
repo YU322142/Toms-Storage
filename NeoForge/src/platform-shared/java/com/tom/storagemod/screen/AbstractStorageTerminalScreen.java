@@ -436,17 +436,17 @@ public abstract class AbstractStorageTerminalScreen<T extends StorageTerminalMen
 			}
 		}
 		if(isHovering(176, 4, 16, 10, mouseX, mouseY)) {
+			boolean legacySlotOverflow = !menu.hasExactSlotCounts() && menu.slotCount == Short.MAX_VALUE;
+			boolean legacyFreeOverflow = !menu.hasExactSlotCounts() && menu.freeCount == Short.MAX_VALUE;
+			boolean legacyPercentage = legacySlotOverflow || legacyFreeOverflow;
+			int freePercentage = !legacyPercentage && menu.slotCount > 0 ?
+					Math.round(menu.freeCount * 100.0F / menu.slotCount) : 0;
 			st.renderComponentTooltip(font, List.of(
 					Component.translatable("tooltip.toms_storage.terminal_stat.slots",
-							menu.slotCount == Short.MAX_VALUE ?
-									Component.translatable("tooltip.toms_storage.terminal_stat.alot") : menu.slotCount
-							),
+							legacySlotOverflow ? Component.translatable("tooltip.toms_storage.terminal_stat.alot") : menu.slotCount),
 					Component.translatable("tooltip.toms_storage.terminal_stat.free",
-							menu.freeCount == Short.MAX_VALUE ?
-									Component.translatable("tooltip.toms_storage.terminal_stat.alot") : menu.freeCount,
-									menu.freeCount == Short.MAX_VALUE || menu.slotCount == Short.MAX_VALUE ?
-											"?" : Math.round(menu.freeCount / (float) menu.slotCount * 100)
-							),
+							legacyFreeOverflow ? Component.translatable("tooltip.toms_storage.terminal_stat.alot") : menu.freeCount,
+							legacyPercentage ? "?" : freePercentage),
 					Component.translatable("tooltip.toms_storage.terminal_stat.unique", menu.itemList.size())
 					), mouseX, mouseY);
 		}
